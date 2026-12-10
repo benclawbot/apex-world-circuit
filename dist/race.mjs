@@ -1,4 +1,4 @@
-import {makeBarriers,sweepCar} from './barriers.mjs';
+import {makeBarriers,sweepCar,BODY} from './barriers.mjs';
 export {barrierLoops} from './barriers.mjs';
 // SI units throughout: +z along yaw zero, positive steer turns toward +x.
 const TAU=Math.PI*2,cl=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(x,m)=>(x%m+m)%m,ang=x=>mod(x+Math.PI,TAU)-Math.PI;
@@ -49,6 +49,33 @@ function motor(c,t){const v=c.speed,V=t.topSpeed/3.6;
  const bands=({6:[0,.18,.31,.46,.63,.80,1.03],7:[0,.16,.27,.39,.52,.66,.82,1.03],8:[0,.15,.24,.34,.45,.57,.71,.85,1.03]})[t.gears];
  let g=c.gear||1;while(g<t.gears&&v>V*bands[g])g++;while(g>1&&v<V*bands[g-1]*.92)g--;if(g>c.gear)c.shiftTime=.11;c.gear=g;c.rpm=Math.round(t.redline*cl(g===1?.19+.79*v/(V*bands[g]):.72+.26*(v/V-bands[g-1])/(bands[g]-bands[g-1]),.18,1));}
 function evt(r,type,extra={}){r.events.push({type,...extra});if(r.events.length>48)r.events.shift();}
+// Resolve the two oriented car bodies on their common piece of road. Gate by local lap
+// distance (not race order, so lapped rivals work) and by height at figure-eight crossings.
+function opponentContact(r,c,ai,avx,avz){
+ const t=r.track,dx=c.x-ai.x,dz=c.z-ai.z,ds=Math.abs(mod(c.s-ai.s+t.length/2,t.length)-t.length/2);
+ if(ds>11||Math.abs(c.y-ai.y)>2.5||dx*dx+dz*dz>66){ai.inContact=false;return;}
+ const py=Math.sin(c.yaw),pz=Math.cos(c.yaw),ay=Math.sin(ai.yaw),az=Math.cos(ai.yaw);
+ const [pw,pl]=BODY[c.carId]||BODY.f1,[aw,al]=BODY[ai.carId]||BODY.f1;
+ let best=Infinity,nx=0,nz=0;
+ for(const [x,z] of [[py,pz],[pz,-py],[ay,az],[az,-ay]]){
+  const signed=dx*x+dz*z;
+  const pen=pl*Math.abs(py*x+pz*z)+pw*Math.abs(pz*x-py*z)+al*Math.abs(ay*x+az*z)+aw*Math.abs(az*x-ay*z)-Math.abs(signed);
+  if(pen<best){best=pen;const dir=signed>=0?1:-1;nx=x*dir;nz=z*dir;}
+ }
+ if(best<-.35){ai.inContact=false;return;}if(best<0)return;
+ const vx=Math.sin(c.heading)*c.speed,vz=Math.cos(c.heading)*c.speed;
+ const closing=Math.max(0,(avx-vx)*nx+(avz-vz)*nz);
+ if(closing>1.35&&!ai.inContact&&r.time>=(ai.nextContact||0)){evt(r,'collision',{impact:closing,opponent:ai.id});ai.inContact=true;ai.nextContact=r.time+.32;}
+ // Apply a bounded, mostly inelastic equal-mass impulse. AI retains its traffic controller.
+ if(closing>.03){const impulse=Math.min(22,closing*.51),ux=vx+impulse*nx,uz=vz+impulse*nz;
+  c.speed=Math.min(r.type.topSpeed/3.6*1.02,Math.hypot(ux,uz));if(c.speed>.35)c.heading=Math.atan2(ux,uz);
+  ai.speed=cl(ai.speed-impulse*(ay*nx+az*nz),0,r.type.topSpeed/3.6);}
+ // Split penetration and sweep both bodies through the same walls used in ordinary driving.
+ const push=Math.min(1.05,best+.012),px=c.x,pz0=c.z;
+ sweepCar(t,c,nx*push*.50,nz*push*.50);const used=(c.x-px)*nx+(c.z-pz0)*nz;
+ sweepCar(t,ai,-nx*(push-used),-nz*(push-used));
+ for(const car of [c,ai]){const q=t.project(car.x,car.z,car.s),dist=mod(q.s-car.s+t.length/2,t.length)-t.length/2;car.s=q.s;car.travel+=dist;car.y=q.y;car.offset=q.offset;car.offroad=Math.abs(q.offset)>t.width*.5;}
+}
 function tick(r,input,dt){
  if(r.finished)return;if(r.countdown>0){r.countdown=Math.max(0,r.countdown-dt);return;}
  const c=r.player,t=r.track,car=r.type,skill=DIFFICULTIES[r.difficulty],before=c.travel;
@@ -87,8 +114,8 @@ function tick(r,input,dt){
    const clear=!r.opponents.some(o=>o!==ai&&o!==lead&&Math.abs(o.travel-ai.travel)<7&&Math.abs(o.offset-avoid)<2.2);
    if(clear)lane=avoid;if((!clear||headway<5)&&ai.speed>lead.speed){ai.speed=Math.max(lead.speed,ai.speed-brakes*dt);ai.brake=1;ai.throttle=0;}}
   lane=cl(lane,-t.width*.3,t.width*.3);
-  const delta=ai.speed*dt;ai.travel+=delta;place(ai,t,ai.s+delta,lerp(ai.offset,lane,Math.min(1,dt*1.8)));ai.steer=cl(-a.curvature*12,-1,1);motor(ai,car);
-  if(Math.abs(ai.travel-c.travel)<4&&Math.abs(ai.offset-c.offset)<1.8&&ai.speed>0){const side=Math.sign(c.offset-ai.offset)||1;sweepCar(t,c,pr.dz*side*2.5*dt,-pr.dx*side*2.5*dt);if(c.speed>ai.speed)c.speed=Math.max(ai.speed,c.speed-5*dt);else ai.speed=Math.max(c.speed,ai.speed-5*dt);}
+  const oldX=ai.x,oldZ=ai.z,delta=ai.speed*dt;ai.travel+=delta;place(ai,t,ai.s+delta,lerp(ai.offset,lane,Math.min(1,dt*1.8)));ai.steer=cl(-a.curvature*12,-1,1);motor(ai,car);
+  opponentContact(r,c,ai,(ai.x-oldX)/dt,(ai.z-oldZ)/dt);
  }
  r.position=1+r.opponents.filter(o=>o.travel>c.travel).length;
  const target=r.checkpoint*t.length/4;if(c.travel>=target&&before<target){const crossed=r.time-dt*(c.travel-target)/(c.travel-before||1);r.lastSector=crossed-r.sectorStart;r.sectorStart=crossed;evt(r,'sector',{sector:r.sector,time:r.lastSector});r.checkpoint++;

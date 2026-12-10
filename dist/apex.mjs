@@ -2,6 +2,7 @@ import {CIRCUITS} from './circuits.mjs';
 import {CAR_TYPES,DIFFICULTIES,buildTrack,createRace,stepRace} from './race.mjs';
 import {createWorld} from './world.mjs';
 import {raceSound} from './apex-audio.mjs';
+import {createImpactHaptics} from './apex-impact.mjs';
 import {createTilt,createImmersive} from './apex-mobile.mjs';
 const $=id=>document.getElementById(id), root=$('apex');
 const text=(id,v)=>{const n=$(id);if(n&&n.textContent!==String(v))n.textContent=String(v)};
@@ -10,7 +11,7 @@ const width=(id,n)=>{const e=$(id);if(e)e.style.width=100*Math.max(0,Math.min(1,
 const num=(n,d=0)=>Number.isFinite(n)?n.toFixed(d):'–';
 const lap=t=>{if(t===null||t===undefined||!Number.isFinite(t)||t<0)return '–'; const ms=Math.floor(t*1000), m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60;return m+':'+String(s).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')};
 const KEY='apex-world-circuit-v1';let save={};try{save=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch{}
-let pref={track:CIRCUITS.some(t=>t.id===save.track)?save.track:(CIRCUITS.find(t=>t.id==='silverstone')?.id??CIRCUITS[0].id),car:CAR_TYPES[save.car]?save.car:'f1',difficulty:DIFFICULTIES[save.difficulty]?save.difficulty:'normal',mode:save.mode==='practice'?'practice':'race',laps:[1,3,5,10].includes(save.laps)?save.laps:3,view:save.view==='cockpit'?'cockpit':'chase',invertTilt:save.invertTilt===true};
+let pref={track:CIRCUITS.some(t=>t.id===save.track)?save.track:(CIRCUITS.find(t=>t.id==='silverstone')?.id??CIRCUITS[0].id),car:CAR_TYPES[save.car]?save.car:'f1',difficulty:DIFFICULTIES[save.difficulty]?save.difficulty:'normal',mode:save.mode==='practice'?'practice':'race',laps:[1,3,5,10].includes(save.laps)?save.laps:3,view:save.view==='cockpit'?'cockpit':'chase',invertTilt:save.invertTilt===true,sound:save.sound!==false,haptics:save.haptics!==false};
 const records=save.records&&typeof save.records==='object'&&!Array.isArray(save.records)?save.records:{};
 function persist(){try{localStorage.setItem(KEY,JSON.stringify({...pref,records}));}catch{}}
 const specs=()=>CIRCUITS.find(t=>t.id===pref.track)??CIRCUITS[0], recordKey=()=>[pref.track,pref.car,pref.difficulty].join(':');
@@ -20,14 +21,15 @@ options('difficulty',Object.values(DIFFICULTIES).map(d=>[d.id,d.name??d.label]))
 $('track').value=pref.track;$('difficulty').value=pref.difficulty;$('session').value=pref.mode;$('lapCount').value=pref.laps;
 const carButtons=Array.from(document.querySelectorAll('[data-car]'));
 let track,race,world,mode='garage',busy=false,frameOld=performance.now(),acc=0,nextUI=0,oldCountdown=-1,events=[],notice='',noticeFor=0,resetButton=false,camera=pref.view;
-const driverSound=raceSound(),keyboard=new Set(),pointers=new Map(),handheld=matchMedia('(pointer:coarse)').matches,touchUI=()=>handheld||matchMedia('(max-width:700px), (max-height:500px) and (max-width:1000px)').matches,MINI='http://www.w3.org/2000/svg';
-let mapFit,lapStored=null,allowPortrait=false,rotationWaiting=false,swipe=null;
+const driverSound=raceSound(),haptics=createImpactHaptics(),keyboard=new Set(),pointers=new Map(),handheld=matchMedia('(pointer:coarse)').matches,touchUI=()=>handheld||matchMedia('(max-width:700px), (max-height:500px) and (max-width:1000px)').matches,MINI='http://www.w3.org/2000/svg';
+let mapFit,lapStored=null,allowPortrait=false,rotationWaiting=false,swipe=null,audioAttempted=false;
+haptics.setEnabled(pref.haptics);
 const deviceScreen=globalThis.screen, host=globalThis.window;
 const tilted=createTilt(host,()=>deviceScreen?.orientation?.angle??host?.orientation??0);
 const immersive=createImmersive(document,deviceScreen,root);
 function checkRotation(){
  const wait=mode==='race'&&handheld&&!allowPortrait&&matchMedia('(orientation:portrait)').matches;
- if(rotationWaiting!==wait){rotationWaiting=wait;hide('rotatePrompt',!wait);acc=0;if(wait){clear();driverSound.set(race,false)}if(!wait&&mode==='race'){tilted.reset();root.focus({preventScroll:true});}}
+ if(rotationWaiting!==wait){rotationWaiting=wait;hide('rotatePrompt',!wait);acc=0;if(wait){clear();haptics.stop();driverSound.set(race,false)}if(!wait&&mode==='race'){tilted.reset();root.focus({preventScroll:true});}}
 }
 host?.addEventListener('resize',checkRotation,{passive:true});
 deviceScreen?.orientation?.addEventListener?.('change',()=>{tilted.reset();checkRotation()});
@@ -76,7 +78,7 @@ function setMode(n){
   text('dialogInfo',result?'Position '+race.position+' / '+(race.opponents.length+1)+' · Best valid lap '+lap(race.bestLap):'Resume, restart, or return to the garage.');
   $(result?'restart':'resume').focus({preventScroll:true});
  }
- if(n!=='race')clear();
+ if(n!=='race'){clear();haptics.stop();}
 }
 function makeWorld(){
  if(world)return world;
@@ -89,11 +91,37 @@ function view(v){
  b.setAttribute('aria-label','Switch camera, currently '+v);
 }
 function clear(){keyboard.clear();pointers.clear();resetButton=false;swipe=null;document.querySelectorAll('[data-control]').forEach(b=>delete b.dataset.active)}
-function soundToggle(){const enabled=driverSound.setEnabled(!driverSound.enabled);$('sound').setAttribute('aria-pressed',String(enabled));$('sound').setAttribute('aria-label',enabled?'Mute engine sound':'Enable engine sound');text('sound',enabled?'Sound on':'Sound off')}
+function syncSound(){
+ const active=pref.sound&&(!audioAttempted||driverSound.enabled);
+ $('sound').setAttribute('aria-pressed',String(active));
+ $('sound').setAttribute('aria-label',active?'Mute engine sound':'Enable engine sound');
+ text('sound',active?'Sound on':pref.sound?'Sound unavailable':'Sound off');
+}
+function warmAudio(){
+ if(pref.sound){audioAttempted=true;driverSound.setEnabled(true);}
+ syncSound();
+}
+function soundToggle(){
+ pref.sound=!(pref.sound&&(!audioAttempted||driverSound.enabled));
+ if(pref.sound)warmAudio();else driverSound.setEnabled(false);
+ if(mode==='race'&&!rotationWaiting&&race)driverSound.set(race,true);
+ syncSound();persist();
+}
+function syncHaptics(){
+ const available=!!haptics.supported;
+ hide('impactVibration',!available);
+ $('impactVibration').setAttribute('aria-pressed',String(pref.haptics&&available));
+ text('impactVibration',pref.haptics?'Vibration on':'Vibration off');
+}
+$('impactVibration').onclick=()=>{pref.haptics=!pref.haptics;haptics.setEnabled(pref.haptics);syncHaptics();persist();};
+syncSound();syncHaptics();
 function announce(t,s=1.4){notice=t;noticeFor=s;}
 async function launch(){
- if(busy)return;busy=true;$('launch').disabled=true;allowPortrait=false;if(handheld){tilted.start();immersive.enter();}
+ if(busy)return;busy=true;$('launch').disabled=true;allowPortrait=false;
  try{
+  // Unlock AudioContext inside the Drive gesture, before any fullscreen call
+  // or asynchronous scene loading. The garage itself never autoplays.
+  if(race)driverSound.set(race,false);warmAudio();haptics.stop();if(handheld){tilted.start();immersive.enter();}
   clear();const t=specs();track=buildTrack(t);
   race=createRace(track,{carId:pref.car,difficulty:pref.difficulty,mode:pref.mode,laps:pref.laps,opponentCount:7,countdown:pref.mode==='race'?3:0});
   hide('failure',true);const renderer=makeWorld();
@@ -102,12 +130,11 @@ async function launch(){
   const m=shape(track.samples.map(p=>[p.x,p.z]));mapFit=m.fit;$('miniGlow').setAttribute('d',m.path);$('miniLine').setAttribute('d',m.path);
   hide('osmCredit',!['le-mans','barcelona'].includes(t.id));text('trackHud',t.shortName||t.name);text('raceMode',pref.mode==='race'?pref.difficulty.toUpperCase()+' / GRID':'PRACTICE');
   acc=0;oldCountdown=-1;notice='';noticeFor=0;lapStored=null;events=[];
-  if(driverSound.enabled)driverSound.setEnabled(true);
   setMode('race');hud();view(pref.view);frameOld=performance.now();
  }catch(e){console.error(e);text('failure','The track could not load. Try another circuit or update your browser.');hide('failure',false);setMode('garage');}
  finally{busy=false;$('launch').disabled=false;}
 }
-function pause(){if(mode==='race'){setMode('paused');driverSound.set(race,false)}else if(mode==='paused'){setMode('race');acc=0;frameOld=performance.now()}}
+function pause(){if(mode==='race'){setMode('paused');driverSound.set(race,false)}else if(mode==='paused'){warmAudio();setMode('race');acc=0;frameOld=performance.now()}}
 $('launch').onclick=launch;$('restart').onclick=launch;$('pause').onclick=pause;$('resume').onclick=pause;
 $('recover').onclick=()=>{if(mode==='paused')pause();if(mode==='race')resetButton=true};
 $('garageBack').onclick=()=>{driverSound.set(race,false);setMode('garage')};$('camera').onclick=()=>view(camera==='chase'?'cockpit':'chase');$('sound').onclick=soundToggle;
@@ -148,13 +175,21 @@ function control(){
  return {steer:clamp(steer,-1,1),throttle:clamp(throttle,0,1),brake:clamp(brake,0,1),handbrake,reset:resetButton};
 }
 function consume(){
+ let strongest=null;
  for(const ev of race.events??[]){
   if(ev.type==='lap'){
    if(ev.valid===false)announce('LAP NOT COUNTED',1.8);
    else announce('LAP '+lap(ev.time),1.45);
   }else if(ev.type==='reset')announce('RESET · LAP INVALID',1.5);
-  else if(ev.type==='collision')announce('CONTACT',.55);
-  else if(ev.type==='barrier'){announce('BARRIER CONTACT',.68);driverSound.impact(ev.impact);}
+  else if(ev.type==='collision'||ev.type==='barrier'){
+   if(!strongest||(ev.impact||0)>(strongest.impact||0))strongest=ev;
+  }
+ }
+ if(strongest){
+  const wall=strongest.type==='barrier';
+  announce(wall?'BARRIER CONTACT':'CAR CONTACT',wall?.68:.55);
+  driverSound.impact(strongest.impact,strongest.type);
+  if(pref.haptics)haptics.handle(strongest);
  }
  if(race.events)race.events.length=0;
  if(Number.isFinite(race.bestLap)&&race.bestLap>0&&race.bestLap!==lapStored){

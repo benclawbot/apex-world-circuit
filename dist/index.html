@@ -14,7 +14,7 @@
    <div id="trackHud">Silverstone</div>
   </div>
   <nav class="tools" aria-label="Driving controls">
-   <button id="sound" type="button" aria-pressed="false" aria-label="Enable engine sound">Sound off</button>
+   <button id="sound" type="button" aria-pressed="true" aria-label="Mute engine sound">Sound on</button>
    <button id="camera" type="button" aria-label="Switch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="3"/></svg><span>Chase</span></button>
    <button id="pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
   </nav>
@@ -67,7 +67,7 @@
   </div>
  </div>
  <section class="pause-panel" id="dialog" aria-label="Session actions" hidden>
-  <div class="dialog-card"><div id="panelEyebrow" class="eyebrow">APEX / CONTROL</div><h2 id="dialogTitle">Paused</h2><p id="dialogInfo"></p><div class="dialog-actions"><button id="resume" class="primary" type="button">Resume</button><button id="restart" class="secondary" type="button">Restart</button><button id="garageBack" class="secondary" type="button">Garage</button></div><div id="mobileOptions" class="mobile-options" hidden><button id="recover" class="secondary" type="button">Reset car</button><button id="calibrate" class="secondary" type="button">Recenter tilt</button><button id="invertTilt" class="secondary" type="button" aria-pressed="false">Reverse tilt</button></div></div>
+  <div class="dialog-card"><div id="panelEyebrow" class="eyebrow">APEX / CONTROL</div><h2 id="dialogTitle">Paused</h2><p id="dialogInfo"></p><div class="dialog-actions"><button id="resume" class="primary" type="button">Resume</button><button id="restart" class="secondary" type="button">Restart</button><button id="garageBack" class="secondary" type="button">Garage</button></div><div id="mobileOptions" class="mobile-options" hidden><button id="recover" class="secondary" type="button">Reset car</button><button id="calibrate" class="secondary" type="button">Recenter tilt</button><button id="invertTilt" class="secondary" type="button" aria-pressed="false">Reverse tilt</button><button id="impactVibration" class="secondary" type="button" aria-pressed="true" hidden>Vibration on</button></div></div>
  </section>
  <section id="rotatePrompt" class="pause-panel" aria-label="Rotate your phone" hidden><div class="dialog-card">
    <div class="rotate-icon" aria-hidden="true"><svg viewBox="0 0 44 44"><rect x="10" y="15" width="24" height="14" rx="3"/><path d="M7 21a15 15 0 0 1 18-14l5 1m-3-5 4 5-5 3M37 23a15 15 0 0 1-18 14l-5-1m3 5-4-5 5-3"/></svg></div>

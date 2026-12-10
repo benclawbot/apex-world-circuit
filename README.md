@@ -5,6 +5,7 @@ A self-contained 3D browser racing simulator with Formula, Le Mans prototype, an
 ## Play
 
 - **Phone:** tap Drive to request motion access and enter fullscreen landscape where the browser allows it. Hold the phone normally, tilt to steer, and use the two pedals. Recenter or reverse tilt in the pause menu; if the browser does not provide motion data, drag on the road to steer. Rotation and fullscreen requests are best effort, with a manual-rotation prompt and a portrait override.
+- **Sound and impacts:** Sound starts by default when you tap Drive. F1, Le Mans, and GT3 use distinct synthesized engines that react to revs, throttle, and gear changes. On supported phones, wall and opponent impacts vibrate according to closing speed. Mute with the Sound button or turn vibration off in Pause; choices stay on this device.
 - **Cockpit:** F1 features an open carbon tub with a halo and shift lights. The Le Mans prototype has an endurance toggle bank and compact race display. GT3 has a suede-trimmed cockpit, round wheel and instrument pod. Animated gloves hold the rims in both renderers, with forearms that flex independently as the wheel turns.
 - **Desktop:** WASD or arrows; **C** changes camera, **R** resets, **Space** is the handbrake, **Esc** pauses. Standard gamepads use the left stick and triggers.
 - Race and practice remember your best valid lap locally by circuit, class, and difficulty. Going outside the track limits or resetting invalidates the current lap; shortcuts do not count. The visible safety barriers and collision system use the same boundary geometry. Impacts check the entire car footprint, scrub speed into the wall, and allow the car to steer back onto the circuit.
@@ -20,11 +21,16 @@ node checks/circuits.test.mjs
 RACE_ALL_CIRCUITS=1 node checks/race.test.mjs
 node checks/apex-interface.test.mjs
 node checks/apex-mobile.test.mjs
+node checks/apex-feedback.test.mjs
+node checks/impact-haptics.test.mjs
+node checks/opponent-contact.test.mjs
 node checks/cockpit-steering.test.mjs
 node checks/driver-cockpit.test.mjs
 node checks/barriers.test.mjs
 node checks/world-barriers.test.mjs
 ```
+
+Optional audio waveform check: run `node checks/engine-audio.test.cjs` with Playwright and Chromium, or set `NATIVE_AUDIO_QA` to a locally installed Web Audio implementation such as `node-web-audio-api`.
 
 Circuit geometry and license notices: `dist/circuits/SOURCES.txt`. Three.js license: `dist/vendor/THREE-LICENSE.txt`.
 
