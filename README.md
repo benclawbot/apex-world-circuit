@@ -8,7 +8,7 @@ A self-contained 3D browser racing simulator with Formula, Le Mans prototype, an
 - **Desktop:** WASD or arrows; **C** changes camera, **R** resets, **Space** is the handbrake, **Esc** pauses. Standard gamepads use the left stick and triggers.
 - Race and practice remember your best valid lap locally by circuit, class, and difficulty. Going outside the track limits or resetting invalidates the current lap; shortcuts do not count.
 
-Three.js renders modeled cars and cockpits and a procedural track world with textured asphalt, curbs, race infrastructure, trees, and scenic horizons. A documented compatibility renderer uses photographic car/cockpit cutouts, textured perspective, and fewer effects on browsers without WebGL 2. These are circuit-footprint adaptations, not laser scans; scenery, elevation and tire behavior are simplified.
+Three.js renders continuous sculpted car shells, wraparound race liveries, textured cockpits, and a procedural track world with textured asphalt, curbs, race infrastructure, trees, and scenic horizons. A documented compatibility renderer uses photographic cars and independently animated wheel and dashboard layers, textured perspective, and fewer effects on browsers without WebGL 2. These are circuit-footprint adaptations, not laser scans; scenery, elevation and tire behavior are simplified.
 
 Serve `dist` over HTTP for development. Motion permissions need a secure context on supporting phones; use the hosted HTTPS version for mobile play.
 
@@ -19,6 +19,7 @@ node checks/circuits.test.mjs
 RACE_ALL_CIRCUITS=1 node checks/race.test.mjs
 node checks/apex-interface.test.mjs
 node checks/apex-mobile.test.mjs
+node checks/cockpit-steering.test.mjs
 ```
 
 Circuit geometry and license notices: `dist/circuits/SOURCES.txt`. Three.js license: `dist/vendor/THREE-LICENSE.txt`.

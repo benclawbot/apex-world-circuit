@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import {makeCar,makeCockpit,drawCockpit2D} from './cars.mjs';
+import {wheelRotation,cockpitPhotoLayout} from './cockpit-steering.mjs';
 const TAU=Math.PI*2,cl=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),mod=(v,n)=>(v%n+n)%n,hash=n=>{const x=Math.sin(n*78.233+11.19)*43914.112;return x-Math.floor(x)};
 const url=n=>new URL('./track-'+n+'.webp',import.meta.url).href;
 const nightFor=t=>!!(t.spec?.night||t.spec?.mood==='night');
@@ -233,23 +234,46 @@ function simpleCar(c,x,y,ww,carId,color,pose={}){
  }
  poly(c,[[-.31,-.20],[.31,-.20],[.22,-.07],[-.22,-.07]],'#182026');rect(-.028,-.22,.056,.055,pose.brake?'#ff7c62':'#bb5e52');c.restore();
 }
-function photoCar(c,im,x,y,w,pose={},tint=''){
- const h=w*im.height/im.width,d=Number(pose.steer)||0;c.save();c.translate(x,y);c.rotate(-d*.016);const shadow=c.createRadialGradient(0,0,.1*w,0,0,.54*w);shadow.addColorStop(0,'rgba(8,12,14,.54)');shadow.addColorStop(.66,'rgba(9,14,17,.29)');shadow.addColorStop(1,'rgba(8,12,17,0)');
+const rearLamps={
+ f1:[[.50,.846,.035,.052]],lmp:[[.50,.695,.22,.014]],
+ gt3:[[.20,.558,.087,.028],[.80,.558,.087,.028]]
+};
+function photoCar(c,im,x,y,w,pose={},tint='',id=photoType(pose.carId)){
+ const h=w*im.height/im.width,d=Number(pose.steer)||0;
+ c.save();c.translate(x,y);c.rotate(-d*.016);
+ const shadow=c.createRadialGradient(0,0,.10*w,0,0,.54*w);
+ shadow.addColorStop(0,'rgba(8,12,14,.66)');shadow.addColorStop(.66,'rgba(9,14,17,.34)');shadow.addColorStop(1,'rgba(8,12,17,0)');
  c.save();c.scale(1,.22);c.fillStyle=shadow;c.fillRect(-w*.58,-w*.58,w*1.16,w*1.16);c.restore();
- if(tint)c.filter=tint;c.drawImage(im,-w*.5,-h,w,h);c.filter='none';c.restore();
+ if(tint)c.filter=tint;c.drawImage(im,-w*.5,-h,w,h);c.filter='none';
+ if(pose.brake>.08&&w>28){
+   c.save();c.globalCompositeOperation='screen';c.globalAlpha=Math.min(.81,pose.brake*.9);
+   for(const [u,v,r,q] of rearLamps[id]||rearLamps.f1){
+     c.save();c.translate((u-.5)*w,(v-1)*h);c.scale(r*w,q*h);
+     const glow=c.createRadialGradient(0,0,0,0,0,1);glow.addColorStop(0,'#ffaf82');glow.addColorStop(.36,'#df432d');glow.addColorStop(1,'#cf201800');
+     c.fillStyle=glow;c.fillRect(-1,-1,2,2);c.restore();
+   }c.restore();
+ }
+ c.restore();
 }
-function photoDash(c,im,id,w,h,p){
- const ar=im.width/im.height,band=h*(id==='f1'?.31:.30),drawW=Math.max(w,Math.min(w*1.55,band*ar)),hh=drawW/ar;
- const px=(Number(p.steer)||0)*Math.min(3,w*.003),top=h-Math.min(band,hh);
- c.drawImage(im,(w-drawW)/2+px,top,drawW,hh);
- const sw=Math.min(w*.19,h*.20),sh=sw*.29,baseY=h*.956,xx=w*.5;
- c.save();c.translate(xx,baseY);c.fillStyle='rgba(13,21,24,.91)';c.fillRect(-sw*.52,-sh*.65,sw*1.04,sh*1.2);
- const leds=cl((p.rpm||0)/({f1:15000,lmp:9000,gt3:8500}[id]||11000));for(let i=0;i<11;i++){c.fillStyle=(i+1)/12<=leds?(i<6?'#80c96f':i<9?'#e6bd61':'#f59a78'):'#344044';c.fillRect(-sw*.44+i*sw*.081,-sh*.5,sw*.055,Math.max(1,sh*.11));}
- c.fillStyle='#dfefdb';c.textAlign='center';c.textBaseline='middle';c.font='bold '+Math.max(8,sh*.75)+'px monospace';c.fillText(String(p.gear||'N'),-sw*.28,sh*.11);c.font='bold '+Math.max(7,sh*.54)+'px monospace';c.fillText(String(Math.round((p.speed||0)*3.6)),sw*.19,sh*.11);c.restore();
+export function photoDash(c,dash,rim,id,w,h,p){
+ const spec=cockpitPhotoLayout[id];
+ const [ox,oy]=spec.pivot,dh=Math.min(h*.375,w*.46),top=h-dh,scale=Math.min(w/dash.width,dh/dash.height)*.97;
+ const pivotY=top+dh*oy/dash.height, sw=spec.width,sh=sw*.39;
+ c.drawImage(dash,0,top,w,dh);
+ c.save();c.translate(w*.5,pivotY);c.rotate(wheelRotation(p.steer,spec.angle));c.scale(scale,scale);
+ c.drawImage(rim,-ox,-oy);
+ c.translate(...spec.screen);
+ c.fillStyle='#10191c';c.beginPath();c.roundRect(-sw*.55,-sh*.51,sw*1.1,sh*1.06,4);c.fill();
+ c.strokeStyle='#596268';c.lineWidth=.85;c.stroke();
+ const leds=cl((p.rpm||0)/({f1:15000,lmp:9000,gt3:8500}[id]||11000));
+ for(let i=0;i<11;i++){c.fillStyle=(i+1)/12<=leds?(i<6?'#80d184':i<9?'#ebc96e':'#f88c70'):'#39484d';c.fillRect(-sw*.45+i*sw*.084,-sh*.39,sw*.058,sh*.10);}
+ c.fillStyle='#ddede6';c.textAlign='center';c.textBaseline='middle';c.font='bold '+sh*.69+'px monospace';c.fillText(String(p.gear||'N'),-sw*.29,sh*.14);
+ c.font='bold '+sh*.48+'px monospace';c.fillText(String(Math.round((p.speed||0)*3.6)),sw*.19,sh*.14);
+ c.restore();
 }
 function canvasEngine(canvas,library){
  const c=canvas.getContext('2d',{alpha:false});let W=1,H=1,D=1,track,layout,kind;
- function load(t,k){track=t;kind=carType(k?.id||k);layout=planScenery(t);library.image('horizon-'+assetMood(t));library.image('tree-'+layout.theme.tree);library.image('pavement');library.image(layout.theme.sand?'aggregate':'grass');library.image('car-photo-rear-'+photoType(kind));library.image('car-photo-cockpit-'+photoType(kind));}
+ function load(t,k){track=t;kind=carType(k?.id||k);layout=planScenery(t);library.image('horizon-'+assetMood(t));library.image('tree-'+layout.theme.tree);library.image('pavement');library.image(layout.theme.sand?'aggregate':'grass');library.image('car-photo-rear-'+photoType(kind));library.image('car-photo-dash-'+photoType(kind));library.image('car-photo-wheel-'+photoType(kind));}
  function render(r,mode,opt={}){
   if(!track||!r?.player)return;const p=r.player,inside=mode==='cockpit',theme=layout.theme,night=theme.night,fo=inside?0:7.85,gr=track.sampleAt(p.s||0).grade||0;
   const yaw=p.yaw,dx=Math.sin(yaw),dz=Math.cos(yaw),camX=p.x-dx*fo,camZ=p.z-dz*fo,camY=p.y+(inside?1.02:3.25)-fo*gr,horizon=H*(inside?.467:.42),f=H*(inside?.69:.79),hw=track.width*.5;
@@ -353,7 +377,7 @@ function canvasEngine(canvas,library){
    const rows=o.type==='building'?Math.floor(o.height/3):o.type==='stand'?4:2;for(let i=1;i<=rows;i++)c.fillRect(x-wid*.45,y-hi+hi*i/(rows+1),wid*.88,Math.max(.8,hi/(rows+1)*.24));
   }
   const gate=track.sampleAt(layout.gate),gp=project(gate.x,gate.y+7,gate.z);if(gp&&gp.d<220){c.fillStyle='#263c45';c.fillRect(gp.x-gp.w*1.3,gp.y-.7*gp.k,gp.w*2.6,1.5*gp.k);if(gp.k>5){c.fillStyle='#e2e7df';c.font='bold '+Math.max(5,gp.k*.62)+'px sans-serif';c.textAlign='center';c.fillText(track.spec?.name||'APEX CIRCUIT',gp.x,gp.y+.35*gp.k,gp.w*2.3);}}
-  if(inside){const im=library.image('car-photo-cockpit-'+photoType(kind));if(im)photoDash(c,im,photoType(kind),W,H,p);else drawCockpit2D(c,kind,W,H,p);}
+  if(inside){const id=photoType(kind),dash=library.image('car-photo-dash-'+id),rim=library.image('car-photo-wheel-'+id);if(dash&&rim)photoDash(c,dash,rim,id,W,H,p);else drawCockpit2D(c,kind,W,H,p);}
   else{const im=library.image('car-photo-rear-'+photoType(kind)),w=Math.min(W*.46,H*.52),cx=W*(.5-(p.steer||0)*.011);
    if(im)photoCar(c,im,cx,H*.885,w,p);else simpleCar(c,cx,H*.85,w*.88,kind,'#e3b86a',p);}
  }
