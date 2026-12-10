@@ -1,0 +1,43 @@
+APEX / Circuit atlas — sources & notices
+2026 season. World Championship venues in race order, plus one bonus endurance course.
+Not affiliated with Formula One, the FIA, ACO, race organisers or circuit owners.
+
+Calendar and dimensions
+https://www.formula1.com/en/racing/2026
+https://www.fia.com/events/fia-formula-one-world-championship/season-2026/2026-fia-formula-one-world-championship
+For each circuit, its individual 2026 Formula 1 race page, or the ACO 2026 race article
+for Le Mans, is linked under "official" in ../circuits.mjs. The calendar is the one
+actually raced: the Bahrain GP was at Sepang in Malaysia, not Sakhir. Le Mans is
+not a 2026 F1 round: its 13.626 km route includes the public-road sections.
+https://www.24h-lemans.com/fr/actualites/quelques-chiffres-cles-a-connaitre-avant-le-depart-des-24-heures-du-mans-2026-60789
+
+Footprints (22 circuits)
+© 2019–2025 Tomislav Bacinger, MIT License. Full notice: MIT-f1-circuits.txt.
+https://github.com/bacinger/f1-circuits/tree/fda4a2f74728fa033c81ba8d3b628966a4a095d2
+The "source" property of each circuit links to its exact source file.
+
+Barcelona and Circuit de la Sarthe: © OpenStreetMap contributors, via tobi/track-atlas.
+Original data: https://www.openstreetmap.org/copyright
+Source project: https://github.com/tobi/track-atlas/tree/8c12ac414ea74ffe4a3ef74b294a2eafab7ee60d
+Barcelona: https://www.openstreetmap.org/relation/284540
+Le Mans: https://www.openstreetmap.org/relation/2126739
+These two adapted geometries in osm-footprints.mjs are distributed under the Open
+Database License (ODbL) 1.0: https://opendatacommons.org/licenses/odbl/1-0/
+Their contents are available under the Database Contents License:
+https://opendatacommons.org/licenses/dbcl/1-0/
+The complete machine-readable adaptation is available alongside this notice at:
+./osm-footprints.mjs
+This file is a separate data collection from the MIT tracks and application code.
+We use Barcelona's modern no-chicane course and Le Mans's OSM-derived 24h seed
+centreline, not the track-atlas derived aerial imagery.
+
+Implementation and limits
+Geographic polylines were converted to a local, north-up tangent-plane approximation
+(x east, z south), centred on each track's bounding box, and scaled uniformly to
+the published lap distance. Duplicate points were removed, long segments split
+and coordinates rounded to 0.1 metres. The Singapore loop was reversed into race
+direction. Sector nicknames, scenery, road widths and any elevation curves are
+illustrative gameplay approximations, not timing-sector limits, measured profiles
+or surveyed data. Madrid uses a launch-era outline; the official raced distance
+(5.414 km) replaces the upstream preliminary distance. These tracks are neither
+laser scans nor an engineering reference.

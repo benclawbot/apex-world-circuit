@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Apex World Circuit</title><meta name="theme-color" content="#101216">
+<meta name="description" content="Race around the world's circuits in three classes, with cockpit and chase cameras.">
+<link rel="icon" type="image/svg+xml" href="./apex-mark.svg"><link rel="stylesheet" href="./apex.css"></head>
+<body>
+<main id="apex" data-mode="garage" tabindex="-1" aria-label="Apex World Circuit driving simulator">
+ <div id="stage" aria-hidden="true"></div>
+ <div class="road-shade" aria-hidden="true"></div>
+ <header class="topbar">
+  <div class="brand"><img src="./apex-mark.svg" width="37" height="37" alt=""><div>APEX<small>WORLD CIRCUIT</small></div></div>
+  <div class="drive-main" id="driveMain" hidden>
+   <div class="session-hud"><div><span>POS</span><b id="position">1 / 8</b></div><div><span>LAP</span><b id="lapsHud">1 / 3</b></div><div><span>LAP TIME</span><b id="clockHud">0:00.000</b></div></div>
+   <div id="trackHud">Silverstone</div>
+  </div>
+  <nav class="tools" aria-label="Driving controls">
+   <button id="sound" type="button" aria-pressed="false" aria-label="Enable engine sound">Sound off</button>
+   <button id="camera" type="button" aria-label="Switch camera" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h4l2-3h4l2 3h4v13H4z"/><circle cx="12" cy="13" r="3"/></svg><span>Chase</span></button>
+   <button id="pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg></button>
+  </nav>
+ </header>
+ <section class="garage" id="garage" aria-label="Race setup">
+  <div class="cover" aria-hidden="true"></div><div class="cover-fade" aria-hidden="true"></div>
+  <div class="garage-body">
+   <div class="heading"><div class="eyebrow"><i></i> WORLD CIRCUIT SERIES</div><h1>APEX<span>.</span></h1><p>Three classes. The world’s circuits. Your braking point.</p></div>
+   <div class="garage-panel">
+    <div class="panel-title"><h2>Race setup</h2><span id="roster">WORLD CIRCUIT</span></div>
+    <fieldset class="car-picker"><legend>Car class</legend>
+     <button class="car" data-car="f1" aria-pressed="true" type="button"><span>01</span><b>F1</b><small>Open wheel</small></button>
+     <button class="car" data-car="lmp" aria-pressed="false" type="button"><span>02</span><b>Le Mans</b><small>Prototype</small></button>
+     <button class="car" data-car="gt3" aria-pressed="false" type="button"><span>03</span><b>GT3</b><small>Touring-based</small></button>
+    </fieldset>
+    <p id="carNote" class="car-note">A light, high-downforce single seater.</p>
+    <div class="track-pick">
+     <svg class="track-drawing" viewBox="0 0 120 80" role="img" aria-label="Selected circuit layout"><path id="trackGlow"/><path id="trackLine"/><circle id="trackStart" r="3"/></svg>
+     <div><label for="track">Circuit</label><select id="track"></select><p id="trackMeta"></p></div>
+    </div>
+    <div class="options">
+     <label>Difficulty<select id="difficulty"></select></label>
+     <label>Session<select id="session"><option value="race">Race</option><option value="practice">Practice</option></select></label>
+     <label>Laps<select id="lapCount"><option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="10">10</option></select></label>
+    </div>
+    <p id="assistNote" class="assist-note"></p>
+    <div class="launch-row"><button class="primary" id="launch" type="button">Drive</button><div class="lap-record"><small>PERSONAL BEST</small><strong id="personal">–</strong></div></div>
+   </div>
+   <div class="garage-keys"><span><kbd>W A S D</kbd> Drive</span><span><kbd>C</kbd> Camera</span><span><kbd>R</kbd> Reset</span><span><kbd>ESC</kbd> Pause</span></div>
+   <div class="garage-touch">Turn the phone sideways. Tilt to steer; hold Throttle or Brake.</div>
+   <p class="atlas-credit">Circuit maps: Tomislav Bacinger · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></p>
+   <details class="credits"><summary>About the circuit layouts</summary><p>Real circuit outlines, adapted to playable road widths and scenery. Not surveyed recreations or officially licensed cars.</p><a href="./apex-sources.html">Sources and licenses</a> · Circuit maps by Tomislav Bacinger and <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.</details>
+  </div>
+ </section>
+ <div id="driving" hidden>
+  <div class="mini-map"><svg viewBox="0 0 120 80" aria-label="Circuit and driver positions" role="img"><path id="miniGlow"/><path id="miniLine"/><g id="miniRivals"></g><circle id="miniDot" r="4"/></svg><div id="raceMode">RACE</div><a class="osm-credit" id="osmCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" hidden>© OpenStreetMap</a></div>
+  <div id="raceSignal" class="race-signal" aria-live="polite"></div>
+  <div id="raceNotice" class="race-notice"></div>
+  <div class="telemetry">
+   <div class="rpm-track"><i id="rpm"></i></div><div class="speed-line"><strong id="speed">000</strong><span>KM/H</span><b id="gear">1</b></div>
+   <div class="pedals"><span><i id="gasBar"></i></span><span><i id="brakeBar"></i></span></div>
+   <div class="last" id="lastHud">LAST —</div>
+  </div>
+  <div id="tiltStatus" class="tilt-status" hidden>TILT TO STEER</div>
+  <div id="fallbackBadge" class="fallback-badge" hidden>Compatibility graphics</div>
+  <div class="race-keys"><kbd>C</kbd> CAMERA <kbd>R</kbd> RESET <kbd>SPACE</kbd> HANDBRAKE</div>
+  <div class="touch" aria-label="Touch driving controls">
+   <button data-control="brake" type="button" aria-label="Brake"><span>Brake</span></button>
+   <button data-control="gas" type="button" aria-label="Throttle"><span>Throttle</span></button>
+  </div>
+ </div>
+ <section class="pause-panel" id="dialog" aria-label="Session actions" hidden>
+  <div class="dialog-card"><div id="panelEyebrow" class="eyebrow">APEX / CONTROL</div><h2 id="dialogTitle">Paused</h2><p id="dialogInfo"></p><div class="dialog-actions"><button id="resume" class="primary" type="button">Resume</button><button id="restart" class="secondary" type="button">Restart</button><button id="garageBack" class="secondary" type="button">Garage</button></div><div id="mobileOptions" class="mobile-options" hidden><button id="recover" class="secondary" type="button">Reset car</button><button id="calibrate" class="secondary" type="button">Recenter tilt</button><button id="invertTilt" class="secondary" type="button" aria-pressed="false">Reverse tilt</button></div></div>
+ </section>
+ <section id="rotatePrompt" class="pause-panel" aria-label="Rotate your phone" hidden><div class="dialog-card">
+   <div class="rotate-icon" aria-hidden="true"><svg viewBox="0 0 44 44"><rect x="10" y="15" width="24" height="14" rx="3"/><path d="M7 21a15 15 0 0 1 18-14l5 1m-3-5 4 5-5 3M37 23a15 15 0 0 1-18 14l-5-1m3 5-4-5 5-3"/></svg></div>
+   <h2>Turn your phone</h2><p>Landscape gives you more road and space for both pedals.</p>
+   <div class="dialog-actions"><button id="retryFull" class="primary" type="button">Fullscreen</button><button id="keepPortrait" class="secondary" type="button">Play in portrait</button></div>
+ </div></section>
+ <div id="failure" role="alert" hidden></div>
+</main><script type="module" src="./apex.mjs"></script></body></html>
