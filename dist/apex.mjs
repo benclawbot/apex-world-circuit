@@ -3,6 +3,7 @@ import {CAR_TYPES,DIFFICULTIES,buildTrack,createRace,stepRace} from './race.mjs'
 import {createWorld} from './world.mjs';
 import {raceSound} from './apex-audio.mjs';
 import {createImpactHaptics} from './apex-impact.mjs';
+import {bindPedals} from './apex-pedals.mjs';
 import {createTilt,createImmersive} from './apex-mobile.mjs';
 const $=id=>document.getElementById(id), root=$('apex');
 const text=(id,v)=>{const n=$(id);if(n&&n.textContent!==String(v))n.textContent=String(v)};
@@ -149,12 +150,10 @@ addEventListener('keydown',e=>{
 });addEventListener('keyup',e=>keyboard.delete(e.code));
 addEventListener('blur',()=>{if(mode==='race')pause();else clear()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='race')pause();});
-for(const b of document.querySelectorAll('[data-control]')){
- const s=b.dataset.control;
- b.addEventListener('pointerdown',e=>{if(mode!=='race')return;e.preventDefault();b.setPointerCapture?.(e.pointerId);pointers.set(e.pointerId,s);b.dataset.active='true';if(driverSound.enabled)driverSound.setEnabled(true)});
- for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,e=>{pointers.delete(e.pointerId);if(![...pointers.values()].includes(s))delete b.dataset.active});
- b.addEventListener('contextmenu',e=>e.preventDefault());
-}
+bindPedals(document.querySelectorAll('[data-control]'),pointers,{
+ isDriving:()=>mode==='race'&&!rotationWaiting,
+ onPress:()=>{if(pref.sound)warmAudio();}
+});
 $('stage').addEventListener('pointerdown',e=>{
  if(!touchUI()||mode!=='race'||rotationWaiting||tilted.status==='ready'||swipe)return;
  e.preventDefault();$('stage').setPointerCapture?.(e.pointerId);swipe={id:e.pointerId,x:e.clientX,value:0};

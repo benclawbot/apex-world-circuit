@@ -4,7 +4,7 @@ A self-contained 3D browser racing simulator with Formula, Le Mans prototype, an
 
 ## Play
 
-- **Phone:** tap Drive to request motion access and enter fullscreen landscape where the browser allows it. Hold the phone normally, tilt to steer, and use the two pedals. Recenter or reverse tilt in the pause menu; if the browser does not provide motion data, drag on the road to steer. Rotation and fullscreen requests are best effort, with a manual-rotation prompt and a portrait override.
+- **Phone:** tap Drive to request motion access and enter fullscreen landscape where the browser allows it. Hold the phone normally, tilt to steer, and use the two pedals. The Brake and Throttle labels are rendered on the controls, so holds don’t select text. Recenter or reverse tilt in the pause menu; if the browser does not provide motion data, drag on the road to steer. Rotation and fullscreen requests are best effort, with a manual-rotation prompt and a portrait override.
 - **Sound and impacts:** Sound starts by default when you tap Drive. F1, Le Mans, and GT3 use distinct synthesized engines that react to revs, throttle, and gear changes. On supported phones, wall and opponent impacts vibrate according to closing speed. Mute with the Sound button or turn vibration off in Pause; choices stay on this device.
 - **Cockpit:** F1 features an open carbon tub with a halo and shift lights. The Le Mans prototype has an endurance toggle bank and compact race display. GT3 has a suede-trimmed cockpit, round wheel and instrument pod. Animated gloves hold the rims in both renderers, with forearms that flex independently as the wheel turns.
 - **Desktop:** WASD or arrows; **C** changes camera, **R** resets, **Space** is the handbrake, **Esc** pauses. Standard gamepads use the left stick and triggers.
@@ -21,6 +21,7 @@ node checks/circuits.test.mjs
 RACE_ALL_CIRCUITS=1 node checks/race.test.mjs
 node checks/apex-interface.test.mjs
 node checks/apex-mobile.test.mjs
+node checks/apex-pedals.test.mjs
 node checks/apex-feedback.test.mjs
 node checks/impact-haptics.test.mjs
 node checks/opponent-contact.test.mjs
@@ -57,3 +58,7 @@ Original title, horizon, rear-view and cockpit art uses the built-in image tool 
 ### class-specific dashboard photography
 
 The compatibility renderer uses three original generated dashboard strips, each isolated on alpha with no wheel, hands, exterior view, or logos. An open F1 carbon tub has copper-colored edges, the endurance prototype has guarded toggles and cable lines, and the GT3 coupe has suede, vents and red stitching. The released WebP layers are `dist/car-photo-shell-v2-{f1,lmp,gt3}.webp`. Independently animated wheel, instrumentation and glove layers are composited during play.
+
+## Visual reference photography
+
+The exterior meshes and paint are original fictional class representatives. Visual references for proportions and functional details include the [McLaren MCL39 gallery](https://www.mclaren.com/racing/formula-1/2025/mcl39-launch/) and the [Porsche Motorsport media guide](https://newsroom.porsche.com/en_US/motorsport/us-media-guide/race-cars.html) for the 963 and 911 GT3 R. Those reference photographs and sponsors are not bundled. The world uses original calibrated material layers for turf and bare soil, pit glazing and shutters, and metal stand cladding.

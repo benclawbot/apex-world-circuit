@@ -87,3 +87,19 @@ kbd{display:inline-block;padding:2px 4px;color:#fff;background:#252b32;border:1p
 .atlas-credit{margin:9px 0 0;font-size:10px;line-height:1.4;color:#d9d1ca}
 .atlas-credit a,.osm-credit{color:#ffccaa}
 .osm-credit{display:block;text-align:center;font-size:8px;pointer-events:auto;line-height:1.25;margin-top:3px}
+
+/* Labels are painted by the actual pedal, with no selectable text node. Keep
+   browser page controls and attribution selectable outside the race surface. */
+#apex[data-mode="race"] #driving,#apex[data-mode="race"] #stage,.touch button {
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+}
+.touch button {
+  -webkit-tap-highlight-color:transparent;
+  -webkit-user-drag:none;touch-action:none;
+  display:grid;place-items:center;
+}
+.touch button::before {
+  content:attr(aria-label);pointer-events:none;
+  text-transform:uppercase;
+  -webkit-user-select:none;user-select:none;
+}
