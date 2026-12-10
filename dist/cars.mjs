@@ -1,6 +1,7 @@
 // Apex: fictional bespoke racing chassis. All dimensions in metres, +Z forward.
 import * as T from './vendor/three.module.min.js';
 import {wheelRotation} from './cockpit-steering.mjs';
+import {cabin} from './car-cabin.mjs';
 import {shell} from './car-coachwork.mjs';
 const PI=Math.PI,TAU=PI*2;
 const def=[
@@ -87,14 +88,7 @@ return p=>{let km=Math.round((p.speed||0)*3.6),gear=p.gear??'N',key=km+' '+gear;
 function self(id,opt){let k=cls(id),D=def[k],r=!!opt.rival,group=new T.Group(),wheels=[];let col=r?['#bd4934','#176eaa','#b4a64e','#45766f','#a33359'][Math.abs(opt.index||0)%5]:D.h,m=mat(col,.42,.30),trim=mat(D.s,.37,.28);
 shell(group,k,col,D.s,r?String(20+(opt.index||0)):['01','07','53'][k]);if(k)commonClosed(group,k,D,m,trim,r);else formula(group,D,m,trim,r);for(let z of D.ax)for(let s of [-1,1])wheels.push(wheel(group,s,z,D,r));batch(group);for(let w of wheels)batch(w.spin);return {group,wheels,update(p={}){const steer=Math.max(-1,Math.min(1,Number(p.steer)||0));for(let w of wheels){if(w.front)w.pivot.rotation.y=.38*steer;w.spin.rotation.x+=(Number(p.speed)||0)*(Number(p.dt)||0)/D.wheel}}}}
 export function makeCar(id,opt={}){return self(id,opt)}
-export function makeCockpit(id){let k=cls(id),D=def[k],group=new T.Group(),m=mat(D.h,.42,.30),trim=mat(D.s),eye=new T.Vector3(...D.eye);let [x,y,z]=D.eye;
-const dashbox=box(group,carbon,x,y-.23,z+.43,k===0?.46:1.67,.17,.20);dashbox.rotation.x=-.11;let steer=steering(group,D,x,y-.212,z+.325,k===2);steer.rotation.x=-.20;
-if(k===0){for(let s of [-1,1]){bar(group,m,s*.3,y-.16,z-.14,s*.34,y-.23,z+.63,.067);bar(group,carbon,s*.31,y+.076,z-.20,s*.288,y+.15,z+.25,.028);bar(group,carbon,s*.288,y+.15,z+.25,0,y+.105,z+.69,.029);mirror(group,m,s,.52,y-.025,z+.58);ball(group,rubber,s*.805,.35,1.58,.144,.345,.345)}bar(group,carbon,0,y+.105,z+.69,0,y-.17,z+.78,.028);hull(group,m,[[z+.49,.33,.24,.67],[1.53,.17,.23,.46],[2.39,.115,.22,.33]]);wing(group,carbon,0,.17,2.2,1.89,.29)}
-else{for(let s of [-1,1]){bar(group,carbon,s*.81,.61,z+.69,s*.62,k===2?1.24:1.04,z+.15,.046);bar(group,k===2?alloy:carbon,s*.79,.52,z+.64,s*.63,k===2?1.25:1.06,z+.09,.027);bar(group,carbon,s*.63,k===2?1.25:1.06,z+.09,s*.68,k===2?1.25:1.07,z-.45,.057);
-box(group,black,s*.76,.53,z-.02,.115,.24,.85);mirror(group,m,s,.89,.77,z+.49)}
-bar(group,carbon,-.64,k===2?1.26:1.075,z+.07,.64,k===2?1.26:1.075,z+.07,.039);let hood=hull(group,m,[[z+.73,.77,.30,y-.27],[1.42,.88,.28,y-.34],[2.08,.76,.23,y-.47]]);
-box(group,black,x+.33,y-.145,z+.49,.21,.102,.035);for(let i=0;i<5;i++)ball(group,i%2?red:trim,x+.26+i*.033,y-.146,z+.467,.011,.011,.01);if(k===2){bar(group,alloy,-.69,.42,z+.18,-.49,1.18,z-.19,.034);bar(group,alloy,-.7,.42,z+.36,-.43,1.15,z-.09,.024)}}
-let disp=instrument(steer);batch(group);return {group,eye,update(p={}){if(disp)disp(p);steer.rotation.z=wheelRotation(p.steer,1.29)}}}
+export function makeCockpit(id){let k=cls(id);return cabin(k,def[k])}
 export function drawCockpit2D(c,id,w,h,p={}){let k=cls(id),D=def[k],line=(v,color,size)=>{c.strokeStyle=color;c.lineWidth=size;c.beginPath();v.forEach(([x,y],i)=>i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h));c.stroke()},poly=(v,color)=>{c.fillStyle=color;c.beginPath();v.forEach(([x,y],i)=>i?c.lineTo(x*w,y*h):c.moveTo(x*w,y*h));c.closePath();c.fill()};c.save();let grad=c.createLinearGradient(0,.7*h,0,h);grad.addColorStop(0,'#323b41');grad.addColorStop(.13,'#181d22');grad.addColorStop(.5,'#0d1015');grad.addColorStop(1,'#090b10');if(k===0){for(let s of [-1,1]){let xp=x=>.5+s*x;poly([[xp(.48),1],[xp(.34),.87],[xp(.18),.77],[xp(.15),.79],[xp(.22),1]],D.h);line([[xp(.54),.19],[xp(.28),.11],[.5,.165]],'#262a2c',Math.max(4,w*.017));line([[xp(.54),.181],[xp(.28),.102],[.5,.158]],'#677276',Math.max(1,w*.003))}line([[.5,.165],[.5,.34]],'#282d31',Math.max(3,w*.011));poly([[.45,.81],[.48,.71],[.52,.71],[.55,.81]],D.h)}
 else{for(let s of [-1,1]){let xp=x=>.5+s*x;poly([[xp(.52),.66],[xp(.42),.2],[xp(.3),0],[xp(.36),0],[xp(.50),.28]],'#22272c');line([[xp(.5),.58],[xp(.39),.17],[xp(.30),0]],'#56616a',w*.005)}poly([[0,0],[1,0],[1,.052],[.69,.029],[.3,.045],[0,.088]],'#15191d')}
 poly([[0,1],[0,.78],[.16,.762],[.34,.785],[.5,.769],[.67,.785],[.86,.752],[1,.785],[1,1]],grad);

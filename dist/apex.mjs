@@ -154,6 +154,7 @@ function consume(){
    else announce('LAP '+lap(ev.time),1.45);
   }else if(ev.type==='reset')announce('RESET · LAP INVALID',1.5);
   else if(ev.type==='collision')announce('CONTACT',.55);
+  else if(ev.type==='barrier'){announce('BARRIER CONTACT',.68);driverSound.impact(ev.impact);}
  }
  if(race.events)race.events.length=0;
  if(Number.isFinite(race.bestLap)&&race.bestLap>0&&race.bestLap!==lapStored){

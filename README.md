@@ -6,7 +6,7 @@ A self-contained 3D browser racing simulator with Formula, Le Mans prototype, an
 
 - **Phone:** tap Drive to request motion access and enter fullscreen landscape where the browser allows it. Hold the phone normally, tilt to steer, and use the two pedals. Recenter or reverse tilt in the pause menu; if the browser does not provide motion data, drag on the road to steer. Rotation and fullscreen requests are best effort, with a manual-rotation prompt and a portrait override.
 - **Desktop:** WASD or arrows; **C** changes camera, **R** resets, **Space** is the handbrake, **Esc** pauses. Standard gamepads use the left stick and triggers.
-- Race and practice remember your best valid lap locally by circuit, class, and difficulty. Going outside the track limits or resetting invalidates the current lap; shortcuts do not count.
+- Race and practice remember your best valid lap locally by circuit, class, and difficulty. Going outside the track limits or resetting invalidates the current lap; shortcuts do not count. The visible safety barriers and collision system use the same boundary geometry. Impacts check the entire car footprint, scrub speed into the wall, and allow the car to steer back onto the circuit.
 
 Three.js renders continuous sculpted car shells, wraparound race liveries, textured cockpits, and a procedural track world with textured asphalt, curbs, race infrastructure, trees, and scenic horizons. A documented compatibility renderer uses photographic cars and independently animated wheel and dashboard layers, textured perspective, and fewer effects on browsers without WebGL 2. These are circuit-footprint adaptations, not laser scans; scenery, elevation and tire behavior are simplified.
 
@@ -20,6 +20,8 @@ RACE_ALL_CIRCUITS=1 node checks/race.test.mjs
 node checks/apex-interface.test.mjs
 node checks/apex-mobile.test.mjs
 node checks/cockpit-steering.test.mjs
+node checks/barriers.test.mjs
+node checks/world-barriers.test.mjs
 ```
 
 Circuit geometry and license notices: `dist/circuits/SOURCES.txt`. Three.js license: `dist/vendor/THREE-LICENSE.txt`.

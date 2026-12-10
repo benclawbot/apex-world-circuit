@@ -30,7 +30,7 @@ def compile(kind,source):
  return sh
 for vname,name in [('terrainVert','roadFrag'),('skyVert','skyFrag')]:
  v=compile(0x8B31,base+vp.replace('viewMatrix;', 'viewMatrix,modelViewMatrix;')+shaders[vname])
- body=shaders[name].replace('#include <colorspace_fragment>','gl_FragColor = linearToOutputTexel(gl_FragColor);')
+ body=shaders[name].replace('#include <tonemapping_fragment>','').replace('#include <colorspace_fragment>','gl_FragColor = linearToOutputTexel(gl_FragColor);')
  f=compile(0x8B30,base+fp+body)
  p=api(gl,'glCreateProgram',U,[])()
  for sh in [v,f]:api(gl,'glAttachShader',None,[U,U])(p,sh)

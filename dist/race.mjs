@@ -1,3 +1,5 @@
+import {makeBarriers,sweepCar} from './barriers.mjs';
+export {barrierLoops} from './barriers.mjs';
 // SI units throughout: +z along yaw zero, positive steer turns toward +x.
 const TAU=Math.PI*2,cl=(x,a,b)=>Math.min(b,Math.max(a,x)),mod=(x,m)=>(x%m+m)%m,ang=x=>mod(x+Math.PI,TAU)-Math.PI;
 const lerp=(a,b,t)=>a+(b-a)*t;
@@ -34,7 +36,7 @@ export function buildTrack(spec){
  function project(x,z,hint){const index=Math.round(mod(hint,length)/spacing);let best=Infinity,ans=0;
  for(let o=-9;o<=9;o++){const i=mod(index+o,N),a=samples[i],b=samples[(i+1)%N],dx=b.x-a.x,dz=b.z-a.z,t=cl(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),r=(x-a.x-t*dx)**2+(z-a.z-t*dz)**2;if(r<best){best=r;ans=(i+t)*spacing;}}
  const p=sampleAt(ans);p.offset=(x-p.x)*p.dz-(z-p.z)*p.dx;return p;}
- return {...spec,spec,width,length,bounds,samples,spacing,sampleAt,project};
+ const track={...spec,spec,width,length,bounds,samples,spacing,sampleAt,project};track.barriers=makeBarriers(track);return track;
 }
 function place(c,t,s,offset){const p=t.sampleAt(s);Object.assign(c,{s:mod(s,t.length),x:p.x+p.dz*offset,y:p.y,z:p.z-p.dx*offset,yaw:p.yaw,heading:p.yaw,offset,offroad:false});}
 function actor(t,id,s,offset,carId){const c={id,carId,speed:0,steer:0,throttle:0,brake:0,gear:1,rpm:CAR_TYPES[carId].redline*.18,slip:0,travel:s,resetCooldown:0,offTime:0};place(c,t,s,offset);return c;}
@@ -61,14 +63,17 @@ function tick(r,input,dt){
  const braking=c.brake*Math.min(car.braking,car.grip*1.15+v*v*car.aero*1.85)*(off?.60:1)+(input.handbrake?7:0);
  c.speed=cl(v+(accel-braking-.23-(car.accel*.33-.23)*(v/vmax)**2-(off?1.3+.005*v*v:0)-9.81*trackInfo.grade)*dt,0,vmax*1.02);
  const demand=Math.tan(c.steer*.56/(1+v*.026))*v*v/3.1, budget=limit*(1-.34*c.brake)*(input.handbrake?.63:1),lat=cl(demand,-budget,budget);
- c.yaw=ang(c.yaw-lat/Math.max(v,1.4)*dt*(input.handbrake?1.33:1));
+ const oldYaw=c.yaw;c.yaw=ang(c.yaw-lat/Math.max(v,1.4)*dt*(input.handbrake?1.33:1));
  const excess=cl((Math.abs(demand)-budget)/Math.max(budget,1),0,1);
  c.slip+=(cl(excess*(.48-.20*skill.assist)+(input.handbrake?.44:0),0,.95)-c.slip)*(1-Math.exp(-6*dt));
  c.heading=ang(c.heading+ang(c.yaw-c.heading)*(1-Math.exp(-dt*(8+skill.assist*5)*(1-.72*c.slip))));
- c.x+=Math.sin(c.heading)*c.speed*dt;c.z+=Math.cos(c.heading)*c.speed*dt;
+ const vx=Math.sin(c.heading)*c.speed,vz=Math.cos(c.heading)*c.speed;
+ const rail=sweepCar(t,c,vx*dt,vz*dt,oldYaw);
+ if(rail){const vn=vx*rail.nx+vz*rail.nz;if(vn<0){const impact=-vn,along=vx*rail.tx+vz*rail.tz,dir=Math.abs(along)>1?Math.sign(along):Math.cos(c.yaw)*rail.tz+Math.sin(c.yaw)*rail.tx>=0?1:-1;
+  c.speed=Math.abs(along)*Math.max(.70,.993-impact*.004);c.heading=Math.atan2(rail.tx*dir,rail.tz*dir);c.yaw=ang(c.yaw+ang(c.heading-c.yaw)*(impact>3?.46:.12));sweepCar(t,c,0,0);if(impact>2)evt(r,'barrier',{impact,side:rail.side});}
+ }
  const pr=t.project(c.x,c.z,c.s),ds=mod(pr.s-c.s+t.length/2,t.length)-t.length/2;c.s=pr.s;c.travel+=ds;c.offset=pr.offset;c.y=pr.y;c.offroad=Math.abs(pr.offset)>t.width*.5;
  c.offTime=c.offroad?c.offTime+dt:0;if(c.offTime>.75||Math.abs(pr.offset)>t.width*.61)r.lapInvalid=true;
- const wall=t.width*.5+7;if(Math.abs(c.offset)>wall){c.offset=Math.sign(c.offset)*wall;c.x=pr.x+pr.dz*c.offset;c.z=pr.z-pr.dx*c.offset;c.speed*=Math.exp(-2.5*dt);c.heading=ang(c.heading+ang(pr.yaw-c.heading)*(1-Math.exp(-dt*4)));}
  motor(c,car);r.wrongWay=c.speed>3&&Math.cos(ang(c.heading-pr.yaw))<-.42;r.invalidLap=r.lapInvalid;
  for(const ai of r.opponents){
   const a=t.sampleAt(ai.s),v=ai.speed,pace=skill.pace*(.985+.018*Math.sin(ai.phase)),grip=(car.grip+car.aero*v*v)*pace,brakes=car.braking*.66*pace;
@@ -83,7 +88,7 @@ function tick(r,input,dt){
    if(clear)lane=avoid;if((!clear||headway<5)&&ai.speed>lead.speed){ai.speed=Math.max(lead.speed,ai.speed-brakes*dt);ai.brake=1;ai.throttle=0;}}
   lane=cl(lane,-t.width*.3,t.width*.3);
   const delta=ai.speed*dt;ai.travel+=delta;place(ai,t,ai.s+delta,lerp(ai.offset,lane,Math.min(1,dt*1.8)));ai.steer=cl(-a.curvature*12,-1,1);motor(ai,car);
-  if(Math.abs(ai.travel-c.travel)<4&&Math.abs(ai.offset-c.offset)<1.8&&ai.speed>0){const side=Math.sign(c.offset-ai.offset)||1;c.x+=pr.dz*side*2.5*dt;c.z-=pr.dx*side*2.5*dt;if(c.speed>ai.speed)c.speed=Math.max(ai.speed,c.speed-5*dt);else ai.speed=Math.max(c.speed,ai.speed-5*dt);}
+  if(Math.abs(ai.travel-c.travel)<4&&Math.abs(ai.offset-c.offset)<1.8&&ai.speed>0){const side=Math.sign(c.offset-ai.offset)||1;sweepCar(t,c,pr.dz*side*2.5*dt,-pr.dx*side*2.5*dt);if(c.speed>ai.speed)c.speed=Math.max(ai.speed,c.speed-5*dt);else ai.speed=Math.max(c.speed,ai.speed-5*dt);}
  }
  r.position=1+r.opponents.filter(o=>o.travel>c.travel).length;
  const target=r.checkpoint*t.length/4;if(c.travel>=target&&before<target){const crossed=r.time-dt*(c.travel-target)/(c.travel-before||1);r.lastSector=crossed-r.sectorStart;r.sectorStart=crossed;evt(r,'sector',{sector:r.sector,time:r.lastSector});r.checkpoint++;
