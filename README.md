@@ -5,6 +5,7 @@ A self-contained 3D browser racing simulator with Formula, Le Mans prototype, an
 ## Play
 
 - **Phone:** tap Drive to request motion access and enter fullscreen landscape where the browser allows it. Hold the phone normally, tilt to steer, and use the two pedals. Recenter or reverse tilt in the pause menu; if the browser does not provide motion data, drag on the road to steer. Rotation and fullscreen requests are best effort, with a manual-rotation prompt and a portrait override.
+- **Cockpit:** F1 features an open carbon tub with a halo and shift lights. The Le Mans prototype has an endurance toggle bank and compact race display. GT3 has a suede-trimmed cockpit, round wheel and instrument pod. Animated gloves hold the rims in both renderers, with forearms that flex independently as the wheel turns.
 - **Desktop:** WASD or arrows; **C** changes camera, **R** resets, **Space** is the handbrake, **Esc** pauses. Standard gamepads use the left stick and triggers.
 - Race and practice remember your best valid lap locally by circuit, class, and difficulty. Going outside the track limits or resetting invalidates the current lap; shortcuts do not count. The visible safety barriers and collision system use the same boundary geometry. Impacts check the entire car footprint, scrub speed into the wall, and allow the car to steer back onto the circuit.
 
@@ -20,6 +21,7 @@ RACE_ALL_CIRCUITS=1 node checks/race.test.mjs
 node checks/apex-interface.test.mjs
 node checks/apex-mobile.test.mjs
 node checks/cockpit-steering.test.mjs
+node checks/driver-cockpit.test.mjs
 node checks/barriers.test.mjs
 node checks/world-barriers.test.mjs
 ```
@@ -45,3 +47,7 @@ Original title, horizon, rear-view and cockpit art uses the built-in image tool 
 ### cockpit
 
 > A TRUE transparent-alpha simulator overlay atlas displaying three separate photoreal racing cockpits, equal width, in ONE horizontal row with broad alpha gutters, centers at 1/6, 1/2, 5/6. Front-facing view looking STRAIGHT FORWARD from driver's head height into an EMPTY, FULLY TRANSPARENT windscreen area; each cell is only a shallow horizontal strip of interior along its lower edge. No header bar, no A pillars, no halo, no outside view, no sky, no road, no glass color filling visibility, no backdrop, no driver hands, no logos or UI. In each separated cell the cutout is a detailed, realistic lower cockpit dashboard and a compact centered steering wheel, top of dashboard visible and transparent above. Left: open-wheel Formula cockpit narrow carbon tub, rectangular paddle wheel with colored buttons, race carbon. Center: Le Mans prototype cockpit wide carbon instrument shroud, small squarish steering yoke, nav buttons. Right: GT3 coupe cabin felt and leather dash, roundish flat-bottom wheel, circuit racer vents and switchgear. Photoreal racing photography with dimensional dashboard shadow, rich texture detail, subtle sunlight reflecting on knobs, restrained visual hierarchy, not vector. Clip only bottom of dashboard, ensure all of each wheel stays in its own cell and fully visible. No signs, letters or mockup typography. Wide landscape asset.
+
+### class-specific dashboard photography
+
+The compatibility renderer uses three original generated dashboard strips, each isolated on alpha with no wheel, hands, exterior view, or logos. An open F1 carbon tub has copper-colored edges, the endurance prototype has guarded toggles and cable lines, and the GT3 coupe has suede, vents and red stitching. The released WebP layers are `dist/car-photo-shell-v2-{f1,lmp,gt3}.webp`. Independently animated wheel, instrumentation and glove layers are composited during play.

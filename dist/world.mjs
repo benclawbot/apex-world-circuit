@@ -1,8 +1,10 @@
+import {drawDriverHands} from './driver-hands.mjs';
 import {barrierLoops} from './barriers.mjs';
 import {buildSafetyBarriers,drawSafetyBarriers,keepCameraInside} from './track-barriers.mjs';
 import * as T from './vendor/three.module.min.js';
 import {makeCar,makeCockpit,drawCockpit2D} from './cars.mjs';
 import {wheelRotation,cockpitPhotoLayout} from './cockpit-steering.mjs';
+import {drawCockpitAperture} from './cockpit-aperture.mjs';
 const TAU=Math.PI*2,cl=(n,a=0,b=1)=>Math.max(a,Math.min(b,n)),mod=(v,n)=>(v%n+n)%n,hash=n=>{const x=Math.sin(n*78.233+11.19)*43914.112;return x-Math.floor(x)};
 const url=n=>new URL('./track-'+n+'.webp',import.meta.url).href;
 const nightFor=t=>!!(t.spec?.night||t.spec?.mood==='night');
@@ -321,23 +323,30 @@ function photoCar(c,im,x,y,w,pose={},tint='',id=photoType(pose.carId)){
 }
 export function photoDash(c,dash,rim,id,w,h,p){
  const spec=cockpitPhotoLayout[id];
- const [ox,oy]=spec.pivot,dh=Math.min(h*.375,w*.46),top=h-dh,scale=Math.min(w/dash.width,dh/dash.height)*.97;
- const pivotY=top+dh*oy/dash.height, sw=spec.width,sh=sw*.39;
- c.drawImage(dash,0,top,w,dh);
+ const [ox,oy]=spec.pivot,base=Math.min(h*.375,w*.46),dh=Math.min(h*({f1:.278,lmp:.369,gt3:.367}[id]),w*.49),top=h-dh;
+ const scale=Math.min(w/rim.width,base/rim.height)*.97,pivotY=h-base+base*oy/rim.height,sw=spec.width,sh=sw*.39;
+ const portrait=w/h<1,photo=dash.width>1000;
+ const cw=portrait&&photo?Math.min(dash.width,Math.max(dash.width*.60,w*3.1)):dash.width;
+ const edge=c.createLinearGradient(0,h*.88,0,h);edge.addColorStop(0,'#131619');edge.addColorStop(1,'#222528');
+ c.fillStyle=edge;c.fillRect(0,h-Math.min(18,dh*.13),w,Math.min(18,dh*.13));
+ if(cw<dash.width)c.drawImage(dash,(dash.width-cw)*.5,0,cw,dash.height,0,top,w,dh);else c.drawImage(dash,0,top,w,dh);
  c.save();c.translate(w*.5,pivotY);c.rotate(wheelRotation(p.steer,spec.angle));c.scale(scale,scale);
  c.drawImage(rim,-ox,-oy);
  c.translate(...spec.screen);
- c.fillStyle='#10191c';c.beginPath();c.roundRect(-sw*.55,-sh*.51,sw*1.1,sh*1.06,4);c.fill();
- c.strokeStyle='#596268';c.lineWidth=.85;c.stroke();
- const leds=cl((p.rpm||0)/({f1:15000,lmp:9000,gt3:8500}[id]||11000));
- for(let i=0;i<11;i++){c.fillStyle=(i+1)/12<=leds?(i<6?'#80d184':i<9?'#ebc96e':'#f88c70'):'#39484d';c.fillRect(-sw*.45+i*sw*.084,-sh*.39,sw*.058,sh*.10);}
- c.fillStyle='#ddede6';c.textAlign='center';c.textBaseline='middle';c.font='bold '+sh*.69+'px monospace';c.fillText(String(p.gear||'N'),-sw*.29,sh*.14);
- c.font='bold '+sh*.48+'px monospace';c.fillText(String(Math.round((p.speed||0)*3.6)),sw*.19,sh*.14);
- c.restore();
+ const gt=id==='gt3',f1=id==='f1',rpm=cl((p.rpm||0)/({f1:15000,lmp:9000,gt3:8500}[id]||11000)),gear=String(p.gear||'N'),speed=String(Math.round((p.speed||0)*3.6));
+ c.fillStyle=gt?'#111314':f1?'#0d1518':'#101819';c.beginPath();c.roundRect(-sw*.55,-sh*.51,sw*1.1,sh*1.06,4);c.fill();
+ c.strokeStyle=gt?'#4f4943':'#596268';c.lineWidth=.85;c.stroke();
+ for(let i=0;i<11;i++){c.fillStyle=(i+1)/12<=rpm?(i<6?(gt?'#ebeeda':'#80d184'):i<9?'#ebc96e':'#f88c70'):'#39484d';c.fillRect(-sw*.45+i*sw*.084,-sh*.39,sw*.058,sh*.10);}
+ c.fillStyle=gt?'#ffecd4':'#ddede6';c.textAlign='center';c.textBaseline='middle';
+ c.font='bold '+sh*.62+'px monospace';c.fillText(gear,f1?0:-sw*.29,sh*.13);
+ c.font='bold '+sh*.37+'px monospace';c.fillText(speed,f1?sw*.32:sw*.19,sh*.097);
+ c.fillStyle=gt?'#91796c':'#7fb1b4';c.font='bold '+sh*.13+'px monospace';
+ c.fillText('KM/H',f1?sw*.32:sw*.19,sh*.35);if(!f1)c.fillText(gt?'DRIVE':'ENDURO',-sw*.27,sh*.37);
+ c.restore();drawDriverHands(c,{id,w,h,cx:w*.5,cy:pivotY,scale,angle:wheelRotation(p.steer,spec.angle)});
 }
 function canvasEngine(canvas,library){
  const c=canvas.getContext('2d',{alpha:false});let W=1,H=1,D=1,track,layout,kind;
- function load(t,k){track=t;kind=carType(k?.id||k);layout=planScenery(t);library.image('horizon-'+assetMood(t));library.image('tree-'+layout.theme.tree);if(layout.theme.tree==='broadleaf')library.image('tree-pine');if(layout.theme.tree==='pine')library.image('tree-broadleaf');library.image('pavement');library.image(layout.theme.sand?'aggregate':'grass');library.image('car-photo-rear-'+photoType(kind));library.image('car-photo-dash-'+photoType(kind));library.image('car-photo-wheel-'+photoType(kind));}
+ function load(t,k){track=t;kind=carType(k?.id||k);layout=planScenery(t);library.image('horizon-'+assetMood(t));library.image('tree-'+layout.theme.tree);if(layout.theme.tree==='broadleaf')library.image('tree-pine');if(layout.theme.tree==='pine')library.image('tree-broadleaf');library.image('pavement');library.image(layout.theme.sand?'aggregate':'grass');library.image('car-photo-rear-'+photoType(kind));library.image('car-photo-shell-v2-'+photoType(kind));library.image('car-photo-dash-'+photoType(kind));library.image('car-photo-wheel-'+photoType(kind));}
  function render(r,mode,opt={}){
   if(!track||!r?.player)return;const p=r.player,inside=mode==='cockpit',theme=layout.theme,night=theme.night,gr=track.sampleAt(p.s||0).grade||0;
   const yaw=p.yaw,dx=Math.sin(yaw),dz=Math.cos(yaw),follow=inside?0:7.85,bounds=barrierLoops(track);
@@ -457,7 +466,7 @@ function canvasEngine(canvas,library){
    const rows=o.type==='building'?Math.floor(o.height/3):o.type==='stand'?4:2;for(let i=1;i<=rows;i++)c.fillRect(x-wid*.45,y-hi+hi*i/(rows+1),wid*.88,Math.max(.8,hi/(rows+1)*.24));
   }
   const gate=track.sampleAt(layout.gate),gp=project(gate.x,gate.y+7,gate.z);if(gp&&gp.d<220){c.fillStyle='#263c45';c.fillRect(gp.x-gp.w*1.3,gp.y-.7*gp.k,gp.w*2.6,1.5*gp.k);if(gp.k>5){c.fillStyle='#e2e7df';c.font='bold '+Math.max(5,gp.k*.62)+'px sans-serif';c.textAlign='center';c.fillText(track.spec?.name||'APEX CIRCUIT',gp.x,gp.y+.35*gp.k,gp.w*2.3);}}
-  if(inside){const id=photoType(kind),dash=library.image('car-photo-dash-'+id),rim=library.image('car-photo-wheel-'+id);if(dash&&rim)photoDash(c,dash,rim,id,W,H,p);else drawCockpit2D(c,kind,W,H,p);}
+  if(inside){const id=photoType(kind),dash=library.image('car-photo-shell-v2-'+id)||library.image('car-photo-dash-'+id),rim=library.image('car-photo-wheel-'+id);if(dash&&rim){drawCockpitAperture(c,id,W,H);photoDash(c,dash,rim,id,W,H,p);}else drawCockpit2D(c,kind,W,H,p);}
   else{const im=library.image('car-photo-rear-'+photoType(kind)),w=Math.min(W*.46,H*.52),cx=W*(.5-(p.steer||0)*.011);
    if(im)photoCar(c,im,cx,H*.885,w,p);else simpleCar(c,cx,H*.85,w*.88,kind,'#e3b86a',p);}
  }
