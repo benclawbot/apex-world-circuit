@@ -1,5 +1,8 @@
 # Apex World Circuit
 
+![Apex World Circuit · Project House](assets/project-house-cover.webp)
+
+
 A self-contained 3D browser racing simulator with Formula, Le Mans prototype, and GT3 cars; practice or a grid of seven AI rivals; four difficulty settings; and cockpit and chase views. The circuit atlas contains all 23 venues on the final 2026 F1 calendar and the full 13.626 km Le Mans endurance route.
 
 ## Play
