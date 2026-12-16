@@ -23,6 +23,7 @@ $('track').value=pref.track;$('difficulty').value=pref.difficulty;$('session').v
 const carButtons=Array.from(document.querySelectorAll('[data-car]'));
 let track,race,world,mode='garage',busy=false,frameOld=performance.now(),acc=0,nextUI=0,oldCountdown=-1,events=[],notice='',noticeFor=0,resetButton=false,camera=pref.view;
 const driverSound=raceSound(),haptics=createImpactHaptics(),keyboard=new Set(),pointers=new Map(),handheld=matchMedia('(pointer:coarse)').matches,touchUI=()=>handheld||matchMedia('(max-width:700px), (max-height:500px) and (max-width:1000px)').matches,MINI='http://www.w3.org/2000/svg';
+let resultsDirty=false,calibratedUntil=0;
 let mapFit,lapStored=null,allowPortrait=false,rotationWaiting=false,swipe=null,audioAttempted=false;
 haptics.setEnabled(pref.haptics);
 const deviceScreen=globalThis.screen, host=globalThis.window;
@@ -38,7 +39,25 @@ $('retryFull').onclick=()=>{immersive.enter();if(handheld&&tilted.status!=='read
 $('keepPortrait').onclick=()=>{allowPortrait=true;checkRotation()};
 $('invertTilt').setAttribute('aria-pressed',String(pref.invertTilt));
 $('invertTilt').onclick=()=>{pref.invertTilt=!pref.invertTilt;$('invertTilt').setAttribute('aria-pressed',String(pref.invertTilt));persist()};
-$('calibrate').onclick=()=>{tilted.reset();if(tilted.status==='denied')tilted.start();text('tiltStatus','TILT RECENTERED');};
+function tiltUI(){
+ const status=tilted.status,ready=status==='ready';
+ hide('tiltStatus',!touchUI());
+ text('tiltStatus',swipe?'DRAG TO STEER':ready?'TILT TO STEER':
+  status==='permission'?'ALLOW MOTION TO TILT':status==='denied'?'TILT BLOCKED · DRAG TO STEER':'DRAG THE ROAD TO STEER');
+ if(mode!=='paused'||!touchUI())return;
+ $('calibrate').disabled=status==='permission';
+ text('calibrate',ready?'Recenter tilt':status==='permission'?'Requesting…':'Retry tilt');
+ text('dialogInfo',ready?(performance.now()<calibratedUntil?'Tilt recentered.':'Tilt ready. Hold your phone level and tap Recenter tilt.'):
+  status==='permission'?'Allow motion to steer by tilt, or drag the road.':
+  status==='denied'?'Motion blocked. Allow motion in browser settings, then retry, or drag the road.':
+  status==='unavailable'?'Motion is unavailable. Drag the road to steer.':
+  'Waiting for motion. You can drag the road to steer.');
+}
+$('calibrate').onclick=()=>{
+ if(tilted.status==='ready'){tilted.reset();calibratedUntil=performance.now()+1500;}
+ else{calibratedUntil=0;tilted.start({retry:true}).then(tiltUI);}
+ tiltUI();
+};
 function shape(points){
  let xmin=Infinity,xmax=-Infinity,zmin=Infinity,zmax=-Infinity;
  for(const [x,z] of points){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);zmin=Math.min(zmin,z);zmax=Math.max(zmax,z)}
@@ -74,24 +93,27 @@ function setMode(n){
  $('pause').disabled=n==='finished';hide('mobileOptions',!(touchUI()&&n==='paused'));
  if(n==='race')root.focus({preventScroll:true});
  if(n==='paused'||n==='finished'){
-  const result=n==='finished';text('panelEyebrow',result?(race.mode==='practice'?'PRACTICE COMPLETE':'CHEQUERED FLAG'):'APEX / CONTROL');
+  const result=n==='finished';resultsDirty=result;calibratedUntil=0;text('panelEyebrow',result?(race.mode==='practice'?'PRACTICE COMPLETE':'CHEQUERED FLAG'):'APEX / CONTROL');
   text('dialogTitle',result?(race.position===1?'Race won':'Race finished'):'Paused');
   text('dialogInfo',result?'Position '+race.position+' / '+(race.opponents.length+1)+' · Best valid lap '+lap(race.bestLap):'Resume, restart, or return to the garage.');
+  if(!result)tiltUI();
   $(result?'restart':'resume').focus({preventScroll:true});
  }
  if(n!=='race'){clear();haptics.stop();}
 }
 function makeWorld(){
  if(world)return world;
- world=createWorld($('stage'),{onError:e=>{console.warn('Renderer:',e)}});
+ world=createWorld($('stage'),{onResize:()=>{resultsDirty=true;},onError:e=>{console.warn('Renderer:',e)}});
  return world;
 }
 function view(v){
+ if(mode==='finished'&&v!==camera)resultsDirty=true;
  camera=v;pref.view=v;persist();
  const b=$('camera'),label=b.querySelector('span');if(label)label.textContent=v==='cockpit'?'Cockpit':'Chase';
  b.setAttribute('aria-label','Switch camera, currently '+v);
 }
-function clear(){keyboard.clear();pointers.clear();resetButton=false;swipe=null;document.querySelectorAll('[data-control]').forEach(b=>delete b.dataset.active)}
+function endSwipe(){if(swipe){swipe=null;tilted.reset();}}
+function clear(){keyboard.clear();pointers.clear();resetButton=false;endSwipe();document.querySelectorAll('[data-control]').forEach(b=>delete b.dataset.active)}
 function syncSound(){
  const active=pref.sound&&(!audioAttempted||driverSound.enabled);
  $('sound').setAttribute('aria-pressed',String(active));
@@ -162,13 +184,13 @@ $('stage').addEventListener('pointermove',e=>{
  if(swipe?.id!==e.pointerId)return;
  swipe.value=clamp((e.clientX-swipe.x)/78,-1,1);
 });
-for(const type of ['pointerup','pointercancel','lostpointercapture'])$('stage').addEventListener(type,e=>{if(swipe?.id===e.pointerId)swipe=null});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])$('stage').addEventListener(type,e=>{if(swipe?.id===e.pointerId)endSwipe()});
 const has=(...a)=>a.some(v=>keyboard.has(v)||[...pointers.values()].includes(v));
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 function control(){
  let steer=Number(has('KeyD','ArrowRight','right'))-Number(has('KeyA','ArrowLeft','left')),
  throttle=Number(has('KeyW','ArrowUp','gas')),brake=Number(has('KeyS','ArrowDown','brake')),handbrake=has('Space');
- if(!steer&&touchUI())steer=tilted.status==='ready'?tilted.value*(pref.invertTilt?-1:1):swipe?.value??0;
+ if(!steer&&touchUI())steer=swipe?.value??(tilted.value*(pref.invertTilt?-1:1));
  const g=navigator.getGamepads?.()?.find(p=>p?.connected);
  if(g){const a=g.axes?.[0]||0;if(Math.abs(a)>.13)steer=Math.sign(a)*((Math.abs(a)-.13)/.87)**1.22;throttle=Math.max(throttle,g.buttons?.[7]?.value||0,Number(!!g.buttons?.[0]?.pressed));brake=Math.max(brake,g.buttons?.[6]?.value||0,Number(!!g.buttons?.[1]?.pressed));handbrake=handbrake||!!g.buttons?.[2]?.pressed;}
  return {steer:clamp(steer,-1,1),throttle:clamp(throttle,0,1),brake:clamp(brake,0,1),handbrake,reset:resetButton};
@@ -202,12 +224,12 @@ function hud(){
  text('clockHud',lap(race.lapTime));text('speed',String(Math.round(Math.max(0,p.speed*3.6))).padStart(3,'0'));text('gear',p.gear||'N');
  width('rpm',p.rpm/race.type.redline);width('gasBar',p.throttle);width('brakeBar',p.brake);
  text('lastHud',race.lastLap==null?'LAST —':race.lastLapValid===false?'LAST INVALID':'LAST '+lap(race.lastLap));
- hide('tiltStatus',!touchUI());text('tiltStatus',tilted.status==='ready'?'TILT TO STEER':tilted.status==='permission'?'ALLOW MOTION TO TILT':'DRAG THE ROAD TO STEER');
- text('raceNotice',race.wrongWay?'WRONG WAY · PRESS R':noticeFor>0?notice:p.offroad?'OFF TRACK':race.lapInvalid?'LAP INVALID':'');dots();
+ tiltUI();
+ text('raceNotice',race.wrongWay?(touchUI()?'WRONG WAY · PAUSE → RESET CAR':'WRONG WAY · PRESS R'):noticeFor>0?notice:p.offroad?'OFF TRACK':race.lapInvalid?'LAP INVALID':'');dots();
 }
 function tick(now){
  requestAnimationFrame(tick);const dt=Math.min(.085,Math.max(0,(now-frameOld)/1000));frameOld=now;
- if(!race||mode==='garage'||busy)return;
+ if(!race||mode==='garage'||busy||(mode==='finished'&&!resultsDirty))return;
  if(mode==='race'&&!rotationWaiting){
   acc+=dt;const input=control(),STEP=1/120;
   while(acc>=STEP&&!race.finished){stepRace(race,input,STEP);acc-=STEP;resetButton=false;input.reset=false;}
@@ -217,6 +239,9 @@ function tick(now){
   if(c===0&&race.time>1.15)text('raceSignal','');
   if(race.finished){text('raceSignal','');setMode('finished');driverSound.set(race,false);}
  }
+ // Keep the last frame under the results panel. Resize and view changes
+ // invalidate it; the RAF callback otherwise exits before any scene/HUD work.
+ if(mode==='finished'){resultsDirty=false;nextUI=0;}
  if(mode==='race'||mode==='finished')world.render(race,camera,{dt,quality:touchUI()?'balanced':'high',guide:['easy','normal'].includes(race.difficulty)});
  nextUI-=dt;if(nextUI<=0){nextUI=.055;hud();}
 }

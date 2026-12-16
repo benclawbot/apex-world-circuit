@@ -530,13 +530,13 @@ function imageLibrary(){const cache=new Map();return {image(key,callback){let e=
     for(let i=0;i<overlap;i++){g.globalAlpha=1-i/(overlap-1);g.drawImage(im,c.width+i,0,1,c.height,i,0,1,c.height);}e.image=c;}
    e.subs.splice(0).forEach(f=>f(e.image));};im.onerror=()=>{e.done=true;e.subs.splice(0).forEach(f=>f(null));};im.src=key.startsWith('car-photo-')?new URL('./'+key+'.webp',import.meta.url).href:url(key);}
  if(callback){if(e.done)callback(e.image);else e.subs.push(callback);}return e.image;}};}
-export function createWorld(container,{onError,forceCanvas=false}={}){
+export function createWorld(container,{onError,onResize,forceCanvas=false}={}){
  let canvas,engine,backend='canvas',track,vehicle,dead=false;const library=imageLibrary();
  function surface(){const c=document.createElement('canvas');c.style.cssText='width:100%;height:100%;display:block;position:absolute;inset:0;pointer-events:none';c.setAttribute('aria-hidden','true');container.append(c);return c;}
  canvas=surface();function fallback(error){if(dead)return;try{engine?.dispose()}catch{}canvas.remove();canvas=surface();engine=canvasEngine(canvas,library);backend='canvas';resize();if(track)engine.load(track,vehicle);if(error)onError?.(error);}
  try{const gl=!forceCanvas&&canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});if(gl){engine=gpuEngine(canvas,gl,library);backend='three';canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback(new Error('WebGL context lost; switched to compatibility renderer.'));});}else fallback();}
  catch(e){fallback(e)}
- function resize(){if(!engine)return;const w=Math.max(1,container.clientWidth||globalThis.innerWidth||800),h=Math.max(1,container.clientHeight||globalThis.innerHeight||600);engine.resize(w,h,globalThis.devicePixelRatio||1);}
+ function resize(){if(!engine)return;const w=Math.max(1,container.clientWidth||globalThis.innerWidth||800),h=Math.max(1,container.clientHeight||globalThis.innerHeight||600);engine.resize(w,h,globalThis.devicePixelRatio||1);onResize?.();}
  const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;ro?.observe(container);globalThis.addEventListener?.('resize',resize);resize();
  return {get backend(){return backend},load(t,k){track=t;vehicle=k;try{engine.load(t,k)}catch(e){if(backend==='three')fallback(e);else throw e}},render(r,v='chase',o={}){try{engine.render(r,v,o)}catch(e){if(backend==='three'){fallback(e);engine.render(r,v,o)}else throw e}},resize,dispose(){dead=true;ro?.disconnect();globalThis.removeEventListener?.('resize',resize);engine.dispose();canvas.remove();}};
 }

@@ -16,21 +16,25 @@ export function tiltValue(roll,center,{dead=2,range=23}={}){
 }
 export function createTilt(host,readAngle,now=()=>performance.now()){
  let value=0,center=null,angle=null,seen=-Infinity,active=false,eligible=false,settled=false,source='both',latest=null;
- let status='idle';
+ let status='idle',pending=null;
  const feed=sample=>{
   if(!active||!eligible)return;
   const a=readAngle(),r=screenRoll({angle:a,...sample});
   if(r===null)return;
-  if(a!==angle||center===null){angle=a;center=r;value=0;}
+  if(a!==angle||center===null||now()-seen>1250){angle=a;center=r;value=0;}
   latest=r;seen=now();status='ready';value+=(tiltValue(r,center)-value)*.42;
  };
  let lastOrientation=-Infinity;
  const orient=e=>{if(source==='motion'||!Number.isFinite(e.beta)||!Number.isFinite(e.gamma))return;lastOrientation=now();feed({beta:e.beta,gamma:e.gamma});};
  const motion=e=>{if(source==='orientation'||(source==='both'&&now()-lastOrientation<300))return;const g=e.accelerationIncludingGravity;if(!g||!Number.isFinite(g.x)||!Number.isFinite(g.y))return;feed({gravityX:g.x,gravityY:g.y});};
- function start(){
+ function start({retry=false}={}){
   if(!host)return Promise.resolve(false);
   active=true;center=null;seen=-Infinity;latest=null;value=0;
-  if(settled){status=eligible?'waiting':'unavailable';return Promise.resolve(eligible);}
+  if(pending)return pending;
+  if(settled&&(!retry||eligible)){
+   if(eligible)status='waiting';
+   return Promise.resolve(eligible);
+  }
   const dm=host.DeviceMotionEvent,doe=host.DeviceOrientationEvent;
   if(!dm&&!doe){status='unavailable';settled=true;return Promise.resolve(false);}
   const ctor=typeof doe?.requestPermission==='function'?doe:typeof dm?.requestPermission==='function'?dm:null;
@@ -38,11 +42,21 @@ export function createTilt(host,readAngle,now=()=>performance.now()){
   if(!start.bound){host.addEventListener('devicemotion',motion,{passive:true});host.addEventListener('deviceorientation',orient,{passive:true});start.bound=true;}
   if(!ctor){eligible=true;status='waiting';settled=true;return Promise.resolve(true);}
   status='permission';
-  try{return Promise.resolve(ctor.requestPermission()).then(result=>{eligible=result==='granted';settled=true;status=eligible?'waiting':'denied';return eligible;},()=>{eligible=false;status='denied';return false;});}
-  catch{status='denied';return Promise.resolve(false)}
+  const finish=result=>{
+   eligible=result==='granted';settled=true;
+   status=eligible?'waiting':'denied';
+   return eligible;
+  };
+  // Invoke the browser API now, while the click still carries user activation.
+  try{pending=Promise.resolve(ctor.requestPermission())
+    .then(finish,()=>finish('denied')).finally(()=>{pending=null;});
+   return pending;
+  }catch{return Promise.resolve(finish('denied'));}
  }
- return {start,stop(){active=false;value=0},reset(){center=latest;value=0;},get value(){return this.status==='ready'?value:0;},
- get status(){return active&&status==='ready'&&now()-seen>1250?'waiting':status;}};
+ return {start,stop(){active=false;value=0},
+  reset(){center=this.status==='ready'?latest:null;value=0;},
+  get value(){return this.status==='ready'?value:0;},
+  get status(){return active&&status==='ready'&&now()-seen>1250?'waiting':status;}};
 }
 export function createImmersive(doc,display,node){
  let owned=false;

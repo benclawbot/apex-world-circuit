@@ -20,3 +20,30 @@ const node={requestFullscreen(){calls.push('fullscreen');doc.fullscreenElement=n
 const mobile=createImmersive(doc,screen,node);await mobile.enter();mobile.leave();assert.deepEqual(calls,['fullscreen','landscape','unlock','exit']);
 await createImmersive({}, {orientation:{lock(){return Promise.reject(Error('unavailable'))}}}, {}).enter();
 console.log('Portrait/landscape roll, permission handling, recentering, stale-sensor fallback and fullscreen orientation tests passed.');
+
+for(const result of ['denied','throw','reject']){
+ const events={};let tries=0;
+ const phone={
+  addEventListener(k,f){events[k]=f},
+  DeviceMotionEvent:{requestPermission(){
+   if(++tries>1)return Promise.resolve('granted');
+   if(result==='throw')throw new Error('blocked');
+   if(result==='reject')return Promise.reject(Error('blocked'));
+   return Promise.resolve(result);
+  }}
+ };
+ const sample=x=>events.devicemotion({accelerationIncludingGravity:{x,y:5}});
+ const attempt=createTilt(phone,()=>0,()=>t);
+ assert.equal(await attempt.start(),false);
+ assert.equal(attempt.status,'denied');
+ sample(2);assert.equal(attempt.status,'denied');
+ assert.equal(await attempt.start(),false);assert.equal(tries,1,'no automatic prompt');
+ assert.equal(attempt.status,'denied');
+ const retry=attempt.start({retry:true});
+ assert.equal(tries,2);assert.equal(attempt.start({retry:true}),retry);
+ assert.equal(await retry,true);assert.equal(attempt.status,'waiting');
+ sample(2);assert.equal(attempt.status,'ready');assert.equal(attempt.value,0);
+ sample(4);assert(attempt.value>0);
+ t+=1500;sample(-1);assert.equal(attempt.value,0,'stale motion recenters');
+}
+console.log('Denied, thrown and rejected motion permissions can be retried explicitly.');
